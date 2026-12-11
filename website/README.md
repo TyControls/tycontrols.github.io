@@ -1,0 +1,45 @@
+# TyControls 官网
+
+纯静态网站，面向 GitHub Pages；无 npm 依赖、无后端、无外部字体或前端 CDN。
+
+## 内容
+
+- 中文 / 英文首页、主题截图切换、应用示例切换、截图放大、代码复制。
+- 搜索与分类筛选的控件目录，数据在构建时从中英文 README 自动生成。
+- 文档中心直接连接仓库持续维护的文档；有英文版本的指南会随语言切换。
+- 适配桌面和手机，支持键盘焦点、跳至正文、减少动态效果偏好。
+- 展示内容跟随 main 开发分支，页面明确提示其与稳定发布版的差异。
+
+## 语言选择
+
+支持简体中文和英文。首次访问按 navigator.languages 的优先顺序匹配支持的语言（zh-CN、zh-TW、zh-Hant 等中文地区设置均使用当前简体中文版），没有匹配项时回退英文。
+导航提供「跟随浏览器 / 简体中文 / English」选择。只有手动选择才保存到本地存储；选择跟随浏览器会清除手动偏好。手动语言在刷新和页面跳转后保持一致，浏览器禁止存储时仍可通过页面链接中的 lang 参数延续。
+明确的 ?lang=zh / ?lang=en 链接优先于已保存偏好，但访问链接本身不会改写偏好。语言检测模块在 assets/language.js，语言选择回归检查运行 node --test website/scripts/language.test.cjs。
+
+## 本地构建与发布
+
+本网站采用独立仓库，与 ACTom/TyControls 控件库分开维护。安装、构建和发布流程见根目录 README.md。
+
+构建脚本从 upstream/ 读取控件库资料，从本仓库 website/ 读取页面模板，输出到 build/。
+也可以通过 TYCONTROLS_SOURCE_DIR 指定已有 TyControls 源码目录。GitHub Actions 使用 upstream.json 固定的提交进行只读检出，不向控件库仓库写入任何文件。
+
+## 维护
+
+- 页面源文件：website/index.html、components.html、docs.html、404.html。
+- 共用导航和页脚：website/header.html、footer.html。
+- 样式与交互：website/assets/style.css、app.js。
+- 控件数量、分类、中英文说明来自上游 README.md / README.en.md。
+- 控件文档链接来自上游 docs/controls/README.md，少量分组控件由构建脚本补充映射。
+- Logo 和 favicon 直接复用上游 examples/classic/demo/demo.ico；构建时原样提取其中的 256px PNG，没有重新绘制。品牌蓝色依据 tools/genappicon/genappicon.lpr 中的 #3B82F6。
+- 原始图片来自上游 docs/images/ 和 docs/gallery/demo/，构建时复制，避免重复提交图片。
+- 修改 data-en 属性维护英文文案，默认中文文本保留在 HTML 内。
+- 本站不加载分析追踪脚本。只使用本地存储记住语言偏好。
+- 图片是实际桌面程序截图，网页交互用于切换截图，不是浏览器运行的 Pascal 控件。
+
+## 验证
+
+自动检查覆盖页面资源、相对路径、锚点、API 目标、英文指南、控件数量与重复项。
+已完成浏览器检查：主题/示例切换、放大/关闭、复制代码、中英文、搜索/分类/空状态、手机导航。
+已在约 375px 内容宽度下检查三个主要页面，无整页横向溢出。
+
+网站源码遵循项目既有许可；项目截图与文档沿用原项目许可。完整条款见仓库的 COPYING 文件。

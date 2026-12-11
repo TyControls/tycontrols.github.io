@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Check deployment artifacts, relative URLs, and upstream source references."""
+import json, os, re, sys
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = Path(os.environ.get("TYCONTROLS_SOURCE_DIR", str(ROOT / "upstream"))).resolve()
+OUT = ROOT / "build"
+errors = []
+class Document(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.refs, self.ids, self.images, self.lang = [], set(), [], None
+        self.h1 = 0
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            if a["id"] in self.ids: errors.append("Duplicate id: " + a["id"])
+            self.ids.add(a["id"])
+        if tag == "html": self.lang = a.get("lang")
+        if tag == "h1": self.h1 += 1
+        if tag == "img":
+            self.images.append(a.get("src"))
+            if a.get("src") and "alt" not in a: errors.append("Image without alt: " + str(a.get("src")))
+        if tag == "a" and a.get("target") == "_blank" and "noopener" not in a.get("rel", ""):
+            errors.append("External link missing noopener: " + str(a.get("href")))
+        for attr in ["href", "src", "data-image"]:
+            if tag != "base" and a.get(attr): self.refs.append(a[attr])
+        if "data-doc" in a:
+            stem = a["data-doc"]
+            # All translated guides except RTL have maintained English versions.
+            if stem != "rtl" and not (SOURCE / "docs" / (stem + ".en.md")).exists():
+                errors.append("Missing English guide: " + stem)
+docs = {}
+for file in sorted(OUT.glob("*.html")):
+    if file.name.startswith("qa-"): continue
+    text = file.read_text(encoding="utf-8")
+    if "{{" in text or "<!-- HEADER -->" in text or "<!-- FOOTER -->" in text:
+        errors.append("Unresolved template: " + file.name)
+    parsed = Document(); parsed.feed(text); docs[file.name] = parsed
+    if parsed.lang != "zh-CN": errors.append("Missing default language: " + file.name)
+    if parsed.h1 != 1: errors.append("Expected one h1: " + file.name)
+for name, doc in docs.items():
+    for ref in doc.refs:
+        u = urlparse(ref)
+        if u.scheme in ["http", "https"]:
+            prefix = "https://github.com/ACTom/TyControls/"
+            if ref.startswith(prefix):
+                rel = ref[len(prefix):]
+                for kind in ["blob/main/", "tree/main/"]:
+                    if rel.startswith(kind) and not (SOURCE / unquote(rel[len(kind):])).exists():
+                        errors.append("Missing repository target: " + ref)
+            continue
+        if u.scheme: continue
+        if u.path.startswith("/"): errors.append("Root-relative URL breaks project Pages: " + ref)
+        target = (OUT / name).parent / unquote(u.path)
+        if not u.path: target = OUT / name
+        elif target.is_dir(): target /= "index.html"
+        if not target.exists(): errors.append("Missing file: " + ref + " from " + name)
+        elif u.fragment and target.suffix == ".html" and u.fragment not in docs.get(target.name, Document()).ids:
+            errors.append("Missing anchor: " + ref + " from " + name)
+controls = json.loads((OUT / "assets/controls.json").read_text(encoding="utf-8"))
+expected = int(re.search(r"(\d+) 个控件", (SOURCE / "README.md").read_text(encoding="utf-8")).group(1))
+if len(controls) != expected: errors.append("Control count does not match README")
+if len({r["name"] for r in controls}) != len(controls): errors.append("Duplicate controls")
+for row in controls:
+    if not row.get("descriptionEn") or not row.get("description"): errors.append("Missing description: " + row["name"])
+    rel = row["url"].split("/blob/main/",1)[1]
+    if not (SOURCE / rel).exists(): errors.append("Missing control API: " + rel)
+for theme in ["win11","material3","macos","fluent","classic","xp"]:
+    if not (OUT / "assets/images" / ("skin-" + theme + ".png")).exists():
+        errors.append("Missing theme screenshot: " + theme)
+for example in ["mail","files","music","message","calendar","recipes"]:
+    if not (OUT / "assets/images" / ("modern-" + example + ".png")).exists():
+        errors.append("Missing example screenshot: " + example)
+if errors:
+    print("\n".join(errors)); sys.exit(1)
+print(f"PASS: {len(docs)} pages; {len(controls)} unique bilingual controls; assets, links, anchors, API paths, and project-relative URLs.")

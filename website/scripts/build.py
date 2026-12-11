@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Build the static site from the repository. Python standard library only."""
+import html as html_module
+import json, os, re, shutil, struct
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = Path(os.environ.get("TYCONTROLS_SOURCE_DIR", str(ROOT / "upstream"))).resolve()
+OUT = ROOT / "build"
+marker = OUT / ".tycontrols-site-output"
+if OUT.exists() and any(OUT.iterdir()) and not marker.exists():
+    raise SystemExit("Refusing to replace an unrecognized build/ directory")
+if OUT.exists(): shutil.rmtree(OUT)
+OUT.mkdir(exist_ok=True)
+marker.touch()
+def read(name):
+    base = ROOT if name.startswith("website/") else SOURCE
+    return (base / name).read_text(encoding="utf-8")
+readme = read("README.md")
+count = re.search(r"(\d+) 个控件", readme).group(1)
+themes = re.search(r"(\d+) 个内置主题", readme).group(1)
+version = re.search(r"## \[([^\]]+)\]", read("CHANGELOG.md")).group(1)
+links = {}
+for label, target in re.findall(r"\[([^]]+)\]\(([^)]+)\)", read("docs/controls/README.md")):
+    for name in re.findall(r"TTy\w+", label): links[name] = target
+links.update({"TTyToolButton":"toolbar.md", "TTyToolSeparator":"toolbar.md",
+    "TTyExPanelActions":"expanel.md", "TTyTabSheet":"pagecontrol.md",
+    "TTyDrawGrid":"grid.md", "TTyLucideIconFont":"iconfont.md",
+    "TTyLucideImageList":"imagecollection.md"})
+def parse(text):
+    category = None
+    rows = []
+    for line in text.splitlines():
+        if line.startswith("### ") and "TyControls" in line:
+            category = line.split("·")[0].replace("###", "").strip()
+        m = re.match(r"\|\s*`(TTy\w+)`\s*\|\s*(.+?)\s*\|", line)
+        if m and category:
+            name, description = m.groups()
+            description = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", description).replace("`", "")
+            rows.append(dict(name=name, category=category, description=description))
+    return rows
+english = {r["name"]: r for r in parse(read("README.en.md"))}
+rows = parse(readme)
+for row in rows:
+    e = english.get(row["name"], row)
+    if row["category"] == "数据感知": links.setdefault(row["name"], "dbcontrols.md")
+    if row["category"] == "菜单": links.setdefault(row["name"], "menu.md")
+    if row["category"] == "对话框":
+        target = "filedialog.md" if row["name"].startswith(("TTyOpen", "TTySave")) else "dialogs.md"
+        links.setdefault(row["name"], target)
+    row.update(descriptionEn=e["description"], categoryEn=e["category"],
+        url="https://github.com/ACTom/TyControls/blob/main/docs/controls/" + links.get(row["name"], "README.md"))
+shutil.copytree(ROOT / "website/assets", OUT / "assets", dirs_exist_ok=True)
+# Reuse the project's real application mark. The 256px ICO entry is already
+# PNG: copy its original bytes, without redrawing or resampling the artwork.
+icon = SOURCE / "examples/classic/demo/demo.ico"
+icon_bytes = icon.read_bytes()
+_, icon_kind, icon_count = struct.unpack_from("<HHH", icon_bytes)
+if icon_kind != 1: raise SystemExit("Expected the project's ICO application mark")
+for index in range(icon_count):
+    width, height, _, _, _, _, size, offset = struct.unpack_from("<BBBBHHII", icon_bytes, 6 + index * 16)
+    if (width or 256) == 256 and (height or 256) == 256:
+        png = icon_bytes[offset:offset + size]
+        if png.startswith(b"\x89PNG\r\n\x1a\n"):
+            (OUT / "assets/tycontrols-logo.png").write_bytes(png)
+            break
+else:
+    raise SystemExit("The project's icon is missing its original 256px PNG")
+shutil.copy2(icon, OUT / "assets/favicon.ico")
+(OUT / "assets/controls.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+header, footer = read("website/header.html"), read("website/footer.html")
+for page in ["index.html", "components.html", "docs.html", "404.html"]:
+    html = read("website/" + page).replace("<!-- HEADER -->", header).replace("<!-- FOOTER -->", footer)
+    for key, value in [("COUNT", count), ("THEMES", themes), ("VERSION", version)]:
+        html = html.replace("{{" + key + "}}", value)
+    if page == "404.html" and "SITE_BASE_PATH" in os.environ:
+        base = "/" + os.environ["SITE_BASE_PATH"].strip("/")
+        base = base.rstrip("/") + "/"
+        html = html.replace("<head>", '<head><base href="' + html_module.escape(base, quote=True) + '">', 1)
+    (OUT / page).write_text(html, encoding="utf-8")
+images = OUT / "assets/images"
+images.mkdir(exist_ok=True)
+for image in (SOURCE / "docs/images").glob("*.png"): shutil.copy2(image, images / image.name)
+for theme in ["fluent", "macos", "antdesign", "breeze", "xp"]:
+    name = "skin-" + theme + ".png"
+    shutil.copy2(SOURCE / "docs/gallery/demo" / name, images / name)
+(OUT / ".nojekyll").touch()
+(OUT / "robots.txt").write_text("User-agent: *\nAllow: /\n")
+print(f"Built site: {len(rows)} controls, {themes} themes, changelog {version}")
