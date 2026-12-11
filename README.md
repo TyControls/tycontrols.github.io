@@ -6,14 +6,16 @@ TyControls 官方网站的独立源码仓库。控件库继续由 [ACTom/TyContr
 
 ## 本地预览
 
-需要 Git、Python 3.9+ 和 Node.js 18+，不需要 npm 依赖。
+需要 Git、Python 3.9+ 和 Node.js 24+。Markdown 渲染依赖由 npm 安装并打包到本站，不使用前端 CDN。
 
 ```bash
 git clone https://github.com/ACTom/TyControls.git upstream
 git -C upstream checkout "$(python3 -c 'import json; print(json.load(open("upstream.json"))["ref"])')"
+npm ci --ignore-scripts
 python3 website/scripts/build.py
+npm run build:reader
 python3 website/scripts/check.py
-node --test website/scripts/language.test.cjs
+npm test
 python3 -m http.server 8000 --directory build
 ```
 

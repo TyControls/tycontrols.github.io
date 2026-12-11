@@ -3,7 +3,7 @@
 import json, os, re, sys
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path(os.environ.get("TYCONTROLS_SOURCE_DIR", str(ROOT / "upstream"))).resolve()
 OUT = ROOT / "build"
@@ -66,8 +66,20 @@ if len(controls) != expected: errors.append("Control count does not match README
 if len({r["name"] for r in controls}) != len(controls): errors.append("Duplicate controls")
 for row in controls:
     if not row.get("descriptionEn") or not row.get("description"): errors.append("Missing description: " + row["name"])
-    rel = row["url"].split("/blob/main/",1)[1]
+    rel = parse_qs(urlparse(row["url"]).query)["doc"][0]
     if not (SOURCE / rel).exists(): errors.append("Missing control API: " + rel)
+manifest = json.loads((OUT / "assets/docs.json").read_text(encoding="utf-8"))
+for canonical, translations in manifest["documents"].items():
+    for entry in translations.values():
+        snapshot = OUT / "doc-content" / entry["path"]
+        if not snapshot.exists() or snapshot.read_bytes() != (SOURCE / entry["path"]).read_bytes():
+            errors.append("Markdown snapshot differs from upstream: " + entry["path"])
+for name, doc in docs.items():
+    for ref in doc.refs:
+        u = urlparse(ref)
+        if u.path == "guide.html":
+            path = parse_qs(u.query).get("doc", [""])[0]
+            if path not in manifest["documents"]: errors.append("Unknown reader document: " + ref)
 for theme in ["win11","material3","macos","fluent","classic","xp"]:
     if not (OUT / "assets/images" / ("skin-" + theme + ".png")).exists():
         errors.append("Missing theme screenshot: " + theme)

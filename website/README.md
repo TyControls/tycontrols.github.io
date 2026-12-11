@@ -1,12 +1,12 @@
 # TyControls 官网
 
-纯静态网站，面向 GitHub Pages；无 npm 依赖、无后端、无外部字体或前端 CDN。
+纯静态网站，面向 GitHub Pages；无后端、无外部字体或前端 CDN。
 
 ## 内容
 
 - 中文 / 英文首页、主题截图切换、应用示例切换、截图放大、代码复制。
 - 搜索与分类筛选的控件目录，数据在构建时从中英文 README 自动生成。
-- 文档中心直接连接仓库持续维护的文档；有英文版本的指南会随语言切换。
+- 文档中心和控件 API 在 guide.html 内动态加载 Markdown；有英文版本的指南随语言切换，缺少翻译时明确标注。
 - 适配桌面和手机，支持键盘焦点、跳至正文、减少动态效果偏好。
 - 展示内容跟随 main 开发分支，页面明确提示其与稳定发布版的差异。
 
@@ -25,7 +25,7 @@
 
 ## 维护
 
-- 页面源文件：website/index.html、components.html、docs.html、404.html。
+- 页面源文件：website/index.html、components.html、docs.html、guide.html、404.html。
 - 共用导航和页脚：website/header.html、footer.html。
 - 样式与交互：website/assets/style.css、app.js。
 - 控件数量、分类、中英文说明来自上游 README.md / README.en.md。
@@ -43,3 +43,13 @@
 已在约 375px 内容宽度下检查三个主要页面，无整页横向溢出。
 
 网站源码遵循项目既有许可；项目截图与文档沿用原项目许可。完整条款见仓库的 COPYING 文件。
+
+## Markdown 文档阅读器
+
+- `website/reader/` 通过 Marked 解析 Markdown、DOMPurify 清理 HTML、github-slugger 生成 GitHub 风格锚点。依赖锁定于 package-lock.json，随本站打包，无第三方运行时 CDN。
+- 打开 `guide.html?doc=docs/getting-started.md&lang=en` 阅读文档。doc 必须位于构建生成的文档清单中，不能传入任意远程地址。
+- 优先读取 ACTom/TyControls 的 main 分支原文；连接失败或超时后使用 `doc-content/` 内固定上游提交的副本并提示。查看源文件始终指向当前显示版本。
+- 相对 Markdown 链接转为站内阅读链接；相对图片按原文件目录解析，并在连接失败时使用本站图片副本。源码文件链接仍打开 GitHub。
+- 目录、中文锚点、代码复制、移动端折叠导航、加载失败重试、前进后退和翻译缺失提示均由阅读器处理。
+- 上游现有文档的修改不需要重新发布网站即可读取。新增文件、语言版本及发布副本清单需要更新 upstream.json 并重新构建。
+- `npm test` 检查 Markdown 表格/代码、路径与语言、HTML 安全处理、重复标题、远程失败回退和取消加载。

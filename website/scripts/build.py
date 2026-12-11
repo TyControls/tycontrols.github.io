@@ -3,6 +3,7 @@
 import html as html_module
 import json, os, re, shutil, struct
 from pathlib import Path
+from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path(os.environ.get("TYCONTROLS_SOURCE_DIR", str(ROOT / "upstream"))).resolve()
 OUT = ROOT / "build"
@@ -48,7 +49,7 @@ for row in rows:
         target = "filedialog.md" if row["name"].startswith(("TTyOpen", "TTySave")) else "dialogs.md"
         links.setdefault(row["name"], target)
     row.update(descriptionEn=e["description"], categoryEn=e["category"],
-        url="https://github.com/ACTom/TyControls/blob/main/docs/controls/" + links.get(row["name"], "README.md"))
+        url="guide.html?doc=docs/controls/" + links.get(row["name"], "README.md"))
 shutil.copytree(ROOT / "website/assets", OUT / "assets", dirs_exist_ok=True)
 # Reuse the project's real application mark. The 256px ICO entry is already
 # PNG: copy its original bytes, without redrawing or resampling the artwork.
@@ -68,10 +69,19 @@ else:
 shutil.copy2(icon, OUT / "assets/favicon.ico")
 (OUT / "assets/controls.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
 header, footer = read("website/header.html"), read("website/footer.html")
-for page in ["index.html", "components.html", "docs.html", "404.html"]:
+def internal_document_link(match):
+    tag = match.group(0)
+    href = re.search(r'href="https://github.com/ACTom/TyControls/blob/main/([^"#]+\.md)(#[^"]*)?"', tag)
+    if not href: return tag
+    path, anchor = href.groups()
+    path = path.replace(".en.md", ".md")
+    tag = tag[:href.start()] + 'href="guide.html?doc=' + quote(path, safe="/") + (anchor or "") + '"' + tag[href.end():]
+    return re.sub(r' (?:target|rel)="[^"]*"', '', tag)
+for page in ["index.html", "components.html", "docs.html", "guide.html", "404.html"]:
     html = read("website/" + page).replace("<!-- HEADER -->", header).replace("<!-- FOOTER -->", footer)
     for key, value in [("COUNT", count), ("THEMES", themes), ("VERSION", version)]:
         html = html.replace("{{" + key + "}}", value)
+    html = re.sub(r'<a\b[^>]*>', internal_document_link, html)
     if page == "404.html" and "SITE_BASE_PATH" in os.environ:
         base = "/" + os.environ["SITE_BASE_PATH"].strip("/")
         base = base.rstrip("/") + "/"
@@ -83,6 +93,30 @@ for image in (SOURCE / "docs/images").glob("*.png"): shutil.copy2(image, images 
 for theme in ["fluent", "macos", "antdesign", "breeze", "xp"]:
     name = "skin-" + theme + ".png"
     shutil.copy2(SOURCE / "docs/gallery/demo" / name, images / name)
+# Keep a same-origin Markdown and image snapshot for unreliable GitHub connections.
+upstream = json.loads((ROOT / "upstream.json").read_text())
+documents, snapshot_files = {}, []
+source_files = list((SOURCE / "docs").rglob("*"))
+source_files += [SOURCE / (name + suffix) for name in ["README", "CHANGELOG", "CONTRIBUTING"] for suffix in [".md", ".en.md"]]
+for file in sorted(source_files):
+    if not file.is_file() or file.suffix.lower() not in {".md", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}: continue
+    relative = file.relative_to(SOURCE).as_posix()
+    destination = OUT / "doc-content" / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(file, destination)
+    snapshot_files.append(relative)
+    if file.suffix != ".md": continue
+    language = "en" if file.name.endswith(".en.md") else "zh"
+    canonical = relative.replace(".en.md", ".md")
+    title = re.search(r"^#\s+(.+)", file.read_text(encoding="utf-8"), re.M)
+    title = re.sub(r"[`*_]", "", title.group(1)) if title else file.stem
+    documents.setdefault(canonical, {})[language] = {"path": relative, "title": title}
+(OUT / "assets/docs.json").write_text(json.dumps({**upstream, "documents": documents, "files": snapshot_files}, ensure_ascii=False), encoding="utf-8")
+licenses = OUT / "assets/licenses"
+licenses.mkdir(exist_ok=True)
+for package, names in {"marked": ["LICENSE"], "dompurify": ["LICENSE", "LICENSE-MPL"], "github-slugger": ["LICENSE"]}.items():
+    for name in names:
+        shutil.copy2(ROOT / "node_modules" / package / name, licenses / (package + "-" + name + ".txt"))
 (OUT / ".nojekyll").touch()
 (OUT / "robots.txt").write_text("User-agent: *\nAllow: /\n")
 print(f"Built site: {len(rows)} controls, {themes} themes, changelog {version}")

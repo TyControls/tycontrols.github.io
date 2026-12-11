@@ -1,0 +1,20 @@
+{
+  "name": "tycontrols-website",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "node website/scripts/serve.cjs",
+    "build:reader": "esbuild website/reader/reader.mjs --bundle --minify --format=iife --target=es2022 --outfile=build/assets/reader.js --legal-comments=eof",
+    "test": "node --test website/scripts/*.test.cjs website/scripts/*.test.mjs"
+  },
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "github-slugger": "2.0.0",
+    "marked": "18.4.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsdom": "31.2.0"
+  }
+}

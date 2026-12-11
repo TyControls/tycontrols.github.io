@@ -21,6 +21,12 @@
     recipes: { zh:['把实用想法，做成桌面工具。','按份数换算用料、分步做法，一套组件也能承载生活中的小工具。'], en:['Turn a useful idea into an app.','Portion-based ingredient calculations and step-by-step instructions show another side of desktop components.'] }
   };
   function t(zh,en){return lang === 'en' ? en : zh}
+  function docLink(path) {
+    const url = new URL('guide.html',document.baseURI);
+    url.searchParams.set('doc',path.replace(/\.en\.md$/,'.md'));
+    if(languageMode !== 'auto')url.searchParams.set('lang',lang);
+    return url.href;
+  }
   function notify(text) {
     const el = $('.toast'); if(!el)return;
     clearTimeout(toastTimer); el.textContent = text; el.classList.add('show');
@@ -85,9 +91,6 @@
     $('meta[name="description"]')?.setAttribute('content',description);
     $('meta[property="og:description"]')?.setAttribute('content',description);
     $('meta[property="og:title"]')?.setAttribute('content',document.title);
-    const englishDocs = new Set(['getting-started','gallery','events','subclassing','themes','tycss-reference','themebuilder','known-issues']);
-    $$('[data-doc]').forEach(a => { const suffix = lang === 'en' && englishDocs.has(a.dataset.doc) ? '.en.md' : '.md'; a.href='https://github.com/ACTom/TyControls/blob/main/docs/'+a.dataset.doc+suffix; });
-    $$('[data-repo-doc]').forEach(a => a.href = 'https://github.com/ACTom/TyControls/blob/main/' + a.dataset.repoDoc + (lang === 'en' ? '.en.md' : '.md'));
     if($('#control-search')){
       $('#control-search').placeholder=t('搜索控件名称或功能，例如：Grid、表格、按钮','Search by name or feature, e.g. Grid, button, tree');
       $('#control-search').setAttribute('aria-label',t('搜索控件','Search components'));
@@ -101,6 +104,9 @@
     else if(persist || url.searchParams.has('lang'))url.searchParams.set('lang',lang);
     history.replaceState(null,'',url);
     updateLanguageLinks();
+    $$('[data-doc]').forEach(a => a.href=docLink('docs/'+a.dataset.doc+'.md'));
+    $$('[data-repo-doc]').forEach(a => a.href=docLink(a.dataset.repoDoc+'.md'));
+    window.dispatchEvent(new CustomEvent('ty:languagechange',{detail:{lang,mode:languageMode}}));
   }
   $('.language-select')?.addEventListener('change',event=>setLanguage(event.target.value,{persist:true}));
   window.addEventListener('languagechange',()=>{if(languageMode === 'auto')setLanguage('auto')});
@@ -109,8 +115,8 @@
   mobile?.addEventListener('click',e=>{if(e.target.closest('a')){mobile.hidden=true;menu.setAttribute('aria-expanded','false')}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape' && mobile){mobile.hidden=true;menu.setAttribute('aria-expanded','false')}});
   const page = document.body.dataset.page;
-  if(page === 'components' || page === 'docs') {
-    $$('nav a').filter(a => a.getAttribute('href') === page+'.html').forEach(a=>a.setAttribute('aria-current','page'));
+  if(page === 'components' || page === 'docs' || page === 'guide') {
+    $$('nav a').filter(a => a.getAttribute('href') === (page === 'guide' ? 'docs' : page)+'.html').forEach(a=>a.setAttribute('aria-current','page'));
   }
   $('#year').textContent = new Date().getFullYear();
   const dialog = $('.image-dialog');
@@ -189,7 +195,7 @@
     }
     const fragment=document.createDocumentFragment();
     filtered.forEach(row=>{
-      const a=document.createElement('a');a.className='component-card';a.href=row.url;a.target='_blank';a.rel='noopener noreferrer';
+      const a=document.createElement('a');a.className='component-card';a.href=docLink(new URL(row.url,document.baseURI).searchParams.get('doc'));
       const tag=document.createElement('span');tag.className='category-tag';tag.textContent=lang==='en'?row.categoryEn:row.category;
       const heading=document.createElement('h2');heading.textContent=row.name;
       const p=document.createElement('p');p.textContent=lang==='en'?row.descriptionEn:row.description;
@@ -220,6 +226,7 @@
     const p=document.createElement('p');p.textContent=t('请刷新页面重试，或直接访问 GitHub 控件文档。','Please reload, or open the component reference on GitHub.');
     const a=document.createElement('a');a.className='button secondary';a.href='https://github.com/ACTom/TyControls/blob/main/docs/controls/README.md';a.textContent=t('打开控件文档','Open component reference');div.append(p,a);$('#component-grid').replaceChildren(div);
   }
+  window.TySite = Object.freeze({getLanguage:()=>lang,docLink,syncLanguageFromURL:()=>setLanguage(TyLanguage.normalize(new URLSearchParams(location.search).get('lang')) || TyLanguage.normalize(store.get(languagePreferenceKey)) || 'auto')});
   setLanguage(languageMode);
   loadControls();
 })();

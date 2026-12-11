@@ -248,3 +248,15 @@ SOFTWARE.
 
 `tests/fixtures/terminal-wt-defaults.json` is the same `defaults.json`, byte for byte (the
 terms above). It lives under `tests/` and is not shipped.
+
+## Website Markdown reader
+
+The website bundles the following JavaScript libraries, pinned in package-lock.json:
+
+- Marked 18.4.1 — MIT — https://github.com/markedjs/marked
+- DOMPurify 3.5.1 — Apache-2.0 OR MPL-2.0 — https://github.com/cure53/DOMPurify
+- github-slugger 2.0.0 — ISC — https://github.com/Flet/github-slugger
+
+Their original license texts are included in the published site's `assets/licenses/`
+directory. Build and test dependencies are not shipped to the browser. Markdown
+and documentation images retain the upstream TyControls project's existing license.
