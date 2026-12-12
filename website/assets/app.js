@@ -21,10 +21,11 @@
     recipes: { zh:['把实用想法，做成桌面工具。','按份数换算用料、分步做法，一套组件也能承载生活中的小工具。'], en:['Turn a useful idea into an app.','Portion-based ingredient calculations and step-by-step instructions show another side of desktop components.'] }
   };
   function t(zh,en){return lang === 'en' ? en : zh}
-  function docLink(path) {
+  function docLink(path, hash = '') {
     const url = new URL('guide.html',document.baseURI);
     url.searchParams.set('doc',path.replace(/\.en\.md$/,'.md'));
     if(languageMode !== 'auto')url.searchParams.set('lang',lang);
+    url.hash = hash;
     return url.href;
   }
   function notify(text) {
@@ -44,7 +45,7 @@
     zoom.dataset.image = image;
     zoom.dataset.caption = 'TyControls Modern ' + currentExample + ' · 真实应用截图';
     zoom.dataset.captionEn = 'TyControls Modern ' + currentExample + ' · Actual application screenshot';
-    $('#example-source').href = 'https://github.com/ACTom/TyControls/tree/main/examples/modern/' + currentExample;
+    $('#example-source').href = 'https://github.com/TyControls/TyControls/tree/main/examples/modern/' + currentExample;
   }
   function updateLanguageLinks() {
     originalLinks.forEach((href,el) => {
@@ -195,7 +196,9 @@
     }
     const fragment=document.createDocumentFragment();
     filtered.forEach(row=>{
-      const a=document.createElement('a');a.className='component-card';a.href=docLink(new URL(row.url,document.baseURI).searchParams.get('doc'));
+      const target = new URL(lang === 'en' ? row.urlEn || row.url : row.url, document.baseURI);
+      const a=document.createElement('a');a.className='component-card';
+      a.href = docLink(target.searchParams.get('doc'), target.hash);
       const tag=document.createElement('span');tag.className='category-tag';tag.textContent=lang==='en'?row.categoryEn:row.category;
       const heading=document.createElement('h2');heading.textContent=row.name;
       const p=document.createElement('p');p.textContent=lang==='en'?row.descriptionEn:row.description;
@@ -224,7 +227,7 @@
     $('#result-count').textContent=t('目录加载失败','Catalog could not be loaded');
     const div=document.createElement('div');div.className='empty-state';
     const p=document.createElement('p');p.textContent=t('请刷新页面重试，或直接访问 GitHub 控件文档。','Please reload, or open the component reference on GitHub.');
-    const a=document.createElement('a');a.className='button secondary';a.href='https://github.com/ACTom/TyControls/blob/main/docs/controls/README.md';a.textContent=t('打开控件文档','Open component reference');div.append(p,a);$('#component-grid').replaceChildren(div);
+    const a=document.createElement('a');a.className='button secondary';a.href='https://github.com/TyControls/TyControls/blob/main/docs/controls/README.md';a.textContent=t('打开控件文档','Open component reference');div.append(p,a);$('#component-grid').replaceChildren(div);
   }
   window.TySite = Object.freeze({getLanguage:()=>lang,docLink,syncLanguageFromURL:()=>setLanguage(TyLanguage.normalize(new URLSearchParams(location.search).get('lang')) || TyLanguage.normalize(store.get(languagePreferenceKey)) || 'auto')});
   setLanguage(languageMode);

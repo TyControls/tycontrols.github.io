@@ -45,7 +45,7 @@ for name, doc in docs.items():
     for ref in doc.refs:
         u = urlparse(ref)
         if u.scheme in ["http", "https"]:
-            prefix = "https://github.com/ACTom/TyControls/"
+            prefix = "https://github.com/TyControls/TyControls/"
             if ref.startswith(prefix):
                 rel = ref[len(prefix):]
                 for kind in ["blob/main/", "tree/main/"]:
@@ -66,9 +66,14 @@ if len(controls) != expected: errors.append("Control count does not match README
 if len({r["name"] for r in controls}) != len(controls): errors.append("Duplicate controls")
 for row in controls:
     if not row.get("descriptionEn") or not row.get("description"): errors.append("Missing description: " + row["name"])
-    rel = parse_qs(urlparse(row["url"]).query)["doc"][0]
-    if not (SOURCE / rel).exists(): errors.append("Missing control API: " + rel)
+    for key in ("url", "urlEn"):
+        url = urlparse(row[key])
+        rel = parse_qs(url.query).get("doc", [""])[0]
+        if url.path != "guide.html" or not rel.startswith("docs/controls/") or not (SOURCE / rel).is_file():
+            errors.append("Invalid control API for " + row["name"] + " in " + key)
 manifest = json.loads((OUT / "assets/docs.json").read_text(encoding="utf-8"))
+if any(path.startswith("docs/superpowers/") for path in manifest["files"]):
+    errors.append("Private development documents in the public snapshot")
 for canonical, translations in manifest["documents"].items():
     for entry in translations.values():
         snapshot = OUT / "doc-content" / entry["path"]

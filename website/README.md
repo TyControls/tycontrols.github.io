@@ -18,7 +18,7 @@
 
 ## 本地构建与发布
 
-本网站采用独立仓库，与 ACTom/TyControls 控件库分开维护。安装、构建和发布流程见根目录 README.md。
+本网站采用独立仓库，与 TyControls/TyControls 控件库分开维护。安装、构建和发布流程见根目录 README.md。
 
 构建脚本从 upstream/ 读取控件库资料，从本仓库 website/ 读取页面模板，输出到 build/。
 也可以通过 TYCONTROLS_SOURCE_DIR 指定已有 TyControls 源码目录。GitHub Actions 使用 upstream.json 固定的提交进行只读检出，不向控件库仓库写入任何文件。
@@ -28,8 +28,8 @@
 - 页面源文件：website/index.html、components.html、docs.html、guide.html、404.html。
 - 共用导航和页脚：website/header.html、footer.html。
 - 样式与交互：website/assets/style.css、app.js。
-- 控件数量、分类、中英文说明来自上游 README.md / README.en.md。
-- 控件文档链接来自上游 docs/controls/README.md，少量分组控件由构建脚本补充映射。
+- 控件目录直接读取上游 README.md 和 README.en.md 表格中的分类、名称、说明和文档链接。共用文档的控件保留各自的章节锚点。
+- 文档快照排除私有开发文档目录 docs/superpowers/。
 - Logo 和 favicon 直接复用上游 examples/classic/demo/demo.ico；构建时原样提取其中的 256px PNG，没有重新绘制。品牌蓝色依据 tools/genappicon/genappicon.lpr 中的 #3B82F6。
 - 原始图片来自上游 docs/images/ 和 docs/gallery/demo/，构建时复制，避免重复提交图片。
 - 修改 data-en 属性维护英文文案，默认中文文本保留在 HTML 内。
@@ -48,7 +48,7 @@
 
 - `website/reader/` 通过 Marked 解析 Markdown、DOMPurify 清理 HTML、github-slugger 生成 GitHub 风格锚点。依赖锁定于 package-lock.json，随本站打包，无第三方运行时 CDN。
 - 打开 `guide.html?doc=docs/getting-started.md&lang=en` 阅读文档。doc 必须位于构建生成的文档清单中，不能传入任意远程地址。
-- 优先读取 ACTom/TyControls 的 main 分支原文；连接失败或超时后使用 `doc-content/` 内固定上游提交的副本并提示。查看源文件始终指向当前显示版本。
+- 优先读取 TyControls/TyControls 的 main 分支原文；连接失败或超时后使用 `doc-content/` 内固定上游提交的副本并提示。查看源文件始终指向当前显示版本。
 - 相对 Markdown 链接转为站内阅读链接；相对图片按原文件目录解析，并在连接失败时使用本站图片副本。源码文件链接仍打开 GitHub。
 - 目录、中文锚点、代码复制、移动端折叠导航、加载失败重试、前进后退和翻译缺失提示均由阅读器处理。
 - 上游现有文档的修改不需要重新发布网站即可读取。新增文件、语言版本及发布副本清单需要更新 upstream.json 并重新构建。

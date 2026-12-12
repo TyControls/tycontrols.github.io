@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import { documentChoice, resolveReference, renderMarkdown, loadMarkdown, headingHash } from '../reader/core.mjs';
 
 const manifest = JSON.parse(await readFile(new URL('../../build/assets/docs.json', import.meta.url), 'utf8'));
+const controls = JSON.parse(await readFile(new URL('../../build/assets/controls.json', import.meta.url), 'utf8'));
 const document = new JSDOM('<!doctype html>').window.document;
 const context = { document, manifest, path: 'docs/getting-started.en.md', lang: 'en' };
 
@@ -25,11 +26,11 @@ test('relative links keep documentation, translation and anchors on the website'
   assert.equal(new URL(resolveReference('getting-started.md', context), 'https://example.com/').searchParams.get('lang'), 'zh');
   const nested = { ...context, path: 'docs/controls/button.md' };
   assert.match(resolveReference('../themes.md', nested), /doc=docs%2Fthemes.md/);
-  assert.match(resolveReference('../../source/tyControls.Button.pas', nested), /github.com\/ACTom\/TyControls\/blob\/main\/source\/tyControls.Button.pas$/);
+  assert.match(resolveReference('../../source/tyControls.Button.pas', nested), /github.com\/TyControls\/TyControls\/blob\/main\/source\/tyControls.Button.pas$/);
 });
 test('relative images resolve against the source document directory', () => {
   const img = { ...context, path: 'docs/gallery.md', image: true };
-  assert.equal(resolveReference('gallery/demo/skin-win11.png', img), 'https://raw.githubusercontent.com/ACTom/TyControls/main/docs/gallery/demo/skin-win11.png');
+  assert.equal(resolveReference('gallery/demo/skin-win11.png', img), 'https://raw.githubusercontent.com/TyControls/TyControls/main/docs/gallery/demo/skin-win11.png');
   assert.equal(resolveReference('gallery/demo/skin-win11.png', { ...img, snapshot: true }), 'doc-content/docs/gallery/demo/skin-win11.png');
 });
 test('render GFM tables, nested lists, Pascal code and duplicate Chinese anchors', () => {
@@ -39,6 +40,41 @@ test('render GFM tables, nested lists, Pascal code and duplicate Chinese anchors
   assert.match(fragment.querySelector('pre code').textContent, /<TyControls>/);
   assert.deepEqual(toc.map(item => item.id), ['doc-属性', 'doc-属性-1']);
   assert.equal(headingHash('#%E5%B1%9E%E6%80%A7'), '#doc-%E5%B1%9E%E6%80%A7');
+});
+test('named anchors work without exposing name or unprefixed IDs', () => {
+  const { fragment } = renderMarkdown('<a name="ttydbedit"></a>Text<a name="location"></a>', context);
+  assert.ok(fragment.getElementById('doc-ttydbedit'));
+  assert.equal(fragment.querySelector('[name], #location, #ttydbedit'), null);
+});
+test('component cards preserve the document and translated section on language changes', async t => {
+  const read = file => readFile(new URL('../../build/' + file, import.meta.url), 'utf8');
+  const { window } = new JSDOM(await read('components.html'), {
+    url: 'https://example.com/project/components.html?lang=zh', runScripts: 'outside-only'
+  });
+  t.after(() => window.close());
+  window.fetch = async () => ({ ok: true, json: async () => controls });
+  window.eval(await read('assets/language.js'));
+  window.eval(await read('assets/app.js'));
+  await new Promise(resolve => setImmediate(resolve));
+  const select = window.document.querySelector('.language-select');
+  for (const lang of ['zh', 'en']) {
+    select.value = lang;
+    select.dispatchEvent(new window.Event('change'));
+    const cards = window.document.querySelectorAll('.component-card');
+    assert.equal(cards.length, controls.length);
+    for (const [index, card] of cards.entries()) {
+      const row = controls[index];
+      const target = new URL(lang === 'en' ? row.urlEn : row.url, window.location.href);
+      assert.equal(card.pathname, '/project/guide.html');
+      assert.equal(new URL(card.href).searchParams.get('doc'), target.searchParams.get('doc'), row.name);
+      assert.equal(new URL(card.href).searchParams.get('lang'), lang);
+      assert.equal(card.hash, target.hash, row.name);
+      if (row.name === 'TTyDBEdit') assert.equal(card.hash, '#doc-ttydbedit');
+      if (row.name === 'TTyRichEditRuler') {
+        assert.equal(decodeURIComponent(card.hash), lang === 'en' ? '#doc-3-the-ruler-ttyricheditruler' : '#doc-3-标尺-ttyricheditruler');
+      }
+    }
+  }
 });
 test('untrusted Markdown cannot execute scripts or replace site controls', () => {
   const html = '<script>alert(1)</script><img src="x" onerror="alert(2)"><a href="javascript:alert(3)">bad</a><a href="data:text/html,evil">bad</a><iframe src="https://example.com"></iframe><form id="doc-source"><input name="location"></form><style>body{display:none}</style><h2 id="doc-source" style="position:fixed">Title</h2><svg onload="alert(4)"></svg>';
@@ -78,12 +114,26 @@ test('cancelled requests do not fetch a stale fallback document', async () => {
   assert.equal(calls, 1);
 });
 test('every packaged Markdown document renders with valid same-site targets', async () => {
+  const sections = new Map();
+  for (const row of controls) {
+    for (const [lang, link] of [['zh', row.url], ['en', row.urlEn]]) {
+      const target = new URL(link, 'https://example.com/');
+      const choice = documentChoice(manifest, target.searchParams.get('doc'), lang);
+      assert.ok(choice, row.name + ' ' + lang);
+      if (!target.hash) continue;
+      if (!sections.has(choice.path)) sections.set(choice.path, new Set());
+      sections.get(choice.path).add(decodeURIComponent(target.hash.slice(1)));
+    }
+  }
   let count = 0;
   for (const translations of Object.values(manifest.documents)) {
     for (const [lang, entry] of Object.entries(translations)) {
       const text = await readFile(new URL('../../build/doc-content/' + entry.path, import.meta.url), 'utf8');
       const { fragment } = renderMarkdown(text, { ...context, path: entry.path, lang });
       assert.ok(fragment.textContent.trim(), entry.path);
+      for (const id of sections.get(entry.path) || []) {
+        assert.ok(fragment.getElementById(id), entry.path + '#' + id);
+      }
       for (const a of fragment.querySelectorAll('a[href^="guide.html"]')) {
         const path = new URL(a.getAttribute('href'), 'https://example.com/').searchParams.get('doc');
         assert.ok(manifest.documents[path], entry.path + ': ' + path);

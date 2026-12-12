@@ -63,6 +63,13 @@ export function resolveReference(href, { manifest, path, lang, ref = 'main', ima
 export function renderMarkdown(markdown, context) {
   const { document } = context;
   const purify = createDOMPurify(document.defaultView);
+  // Shared guides use named anchors inside list items. Preserve the target
+  // through the same sanitization and ID prefixing as explicit Markdown IDs.
+  purify.addHook('beforeSanitizeAttributes', node => {
+    if (node.nodeName !== 'A' || node.hasAttribute('id')) return;
+    const name = node.getAttribute('name');
+    if (name && /^[a-zA-Z][\w.-]*$/.test(name)) node.id = name;
+  });
   const options = {
     USE_PROFILES: { html: true }, RETURN_DOM_FRAGMENT: true,
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'video', 'audio'],

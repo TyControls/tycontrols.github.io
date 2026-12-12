@@ -20,36 +20,36 @@ readme = read("README.md")
 count = re.search(r"(\d+) 个控件", readme).group(1)
 themes = re.search(r"(\d+) 个内置主题", readme).group(1)
 version = re.search(r"## \[([^\]]+)\]", read("CHANGELOG.md")).group(1)
-links = {}
-for label, target in re.findall(r"\[([^]]+)\]\(([^)]+)\)", read("docs/controls/README.md")):
-    for name in re.findall(r"TTy\w+", label): links[name] = target
-links.update({"TTyToolButton":"toolbar.md", "TTyToolSeparator":"toolbar.md",
-    "TTyExPanelActions":"expanel.md", "TTyTabSheet":"pagecontrol.md",
-    "TTyDrawGrid":"grid.md", "TTyLucideIconFont":"iconfont.md",
-    "TTyLucideImageList":"imagecollection.md"})
+# A component's own README link identifies the document and, for shared
+# guides, the section. Translated headings can have different fragments.
+control_row = re.compile(r"^\|\s*\[`(TTy\w+)`\]\((docs/controls/[^)]+\.md(?:#[^)]+)?)\)\s*\|\s*(.*?)\s*\|\s*$")
 def parse(text):
     category = None
-    rows = []
+    rows = {}
     for line in text.splitlines():
-        if line.startswith("### ") and "TyControls" in line:
-            category = line.split("·")[0].replace("###", "").strip()
-        m = re.match(r"\|\s*`(TTy\w+)`\s*\|\s*(.+?)\s*\|", line)
-        if m and category:
-            name, description = m.groups()
-            description = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", description).replace("`", "")
-            rows.append(dict(name=name, category=category, description=description))
+        if line.startswith("## "):
+            category = None
+        if line.startswith("### "):
+            category = line[4:].split("·")[0].strip() if "TyControls" in line else None
+        match = control_row.match(line)
+        if not match or not category: continue
+        name, target, description = match.groups()
+        if name in rows: raise SystemExit("Duplicate control: " + name)
+        path, _, anchor = target.partition("#")
+        if not (SOURCE / path).is_file(): raise SystemExit("Missing control document: " + path)
+        url = "guide.html?doc=" + quote(path.replace(".en.md", ".md"), safe="/")
+        if anchor: url += "#doc-" + quote(anchor)
+        description = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", description).replace("`", "")
+        rows[name] = dict(name=name, category=category, description=description, url=url)
     return rows
-english = {r["name"]: r for r in parse(read("README.en.md"))}
-rows = parse(readme)
+chinese = parse(readme)
+english = parse(read("README.en.md"))
+if len(chinese) != int(count) or chinese.keys() != english.keys():
+    raise SystemExit(f"README catalogs disagree: {len(chinese)} Chinese, {len(english)} English, expected {count}")
+rows = list(chinese.values())
 for row in rows:
-    e = english.get(row["name"], row)
-    if row["category"] == "数据感知": links.setdefault(row["name"], "dbcontrols.md")
-    if row["category"] == "菜单": links.setdefault(row["name"], "menu.md")
-    if row["category"] == "对话框":
-        target = "filedialog.md" if row["name"].startswith(("TTyOpen", "TTySave")) else "dialogs.md"
-        links.setdefault(row["name"], target)
-    row.update(descriptionEn=e["description"], categoryEn=e["category"],
-        url="guide.html?doc=docs/controls/" + links.get(row["name"], "README.md"))
+    e = english[row["name"]]
+    row.update(descriptionEn=e["description"], categoryEn=e["category"], urlEn=e["url"])
 shutil.copytree(ROOT / "website/assets", OUT / "assets", dirs_exist_ok=True)
 # Reuse the project's real application mark. The 256px ICO entry is already
 # PNG: copy its original bytes, without redrawing or resampling the artwork.
@@ -71,7 +71,7 @@ shutil.copy2(icon, OUT / "assets/favicon.ico")
 header, footer = read("website/header.html"), read("website/footer.html")
 def internal_document_link(match):
     tag = match.group(0)
-    href = re.search(r'href="https://github.com/ACTom/TyControls/blob/main/([^"#]+\.md)(#[^"]*)?"', tag)
+    href = re.search(r'href="https://github.com/TyControls/TyControls/blob/main/([^"#]+\.md)(#[^"]*)?"', tag)
     if not href: return tag
     path, anchor = href.groups()
     path = path.replace(".en.md", ".md")
@@ -101,6 +101,7 @@ source_files += [SOURCE / (name + suffix) for name in ["README", "CHANGELOG", "C
 for file in sorted(source_files):
     if not file.is_file() or file.suffix.lower() not in {".md", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}: continue
     relative = file.relative_to(SOURCE).as_posix()
+    if relative.startswith("docs/superpowers/"): continue
     destination = OUT / "doc-content" / relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(file, destination)

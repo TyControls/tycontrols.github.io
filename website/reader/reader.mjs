@@ -89,7 +89,7 @@ async function loadDocument({ force = false } = {}) {
   $('#doc-error').hidden = true; $('#doc-toc').replaceChildren();
   $('#doc-status').textContent = t('正在加载文档…', 'Loading documentation…');
   $('#doc-status').classList.remove('is-warning');
-  $('#doc-source').href = 'https://github.com/ACTom/TyControls/tree/main/docs';
+  $('#doc-source').href = 'https://github.com/TyControls/TyControls/tree/main/docs';
   $('#doc-search').placeholder = t('搜索文档', 'Search documents');
   try {
     manifest = await getManifest();

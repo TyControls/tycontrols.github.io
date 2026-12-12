@@ -28,7 +28,7 @@ jobs:
           python3 - <<'PY'
           import json, os, re
           data = json.load(open('upstream.json'))
-          assert data['repository'] == 'ACTom/TyControls'
+          assert data['repository'] == 'TyControls/TyControls'
           assert re.fullmatch(r'[0-9a-f]{40}', data['ref'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('ref=' + data['ref'] + '\n')
@@ -36,7 +36,7 @@ jobs:
       - name: Read TyControls assets and component descriptions
         uses: actions/checkout@v6
         with:
-          repository: ACTom/TyControls
+          repository: TyControls/TyControls
           ref: ${{ steps.upstream.outputs.ref }}
           path: upstream
           persist-credentials: false
