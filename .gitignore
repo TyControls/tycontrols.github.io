@@ -1,5 +1,6 @@
 /build/
 /upstream/
+/advancechart/
 __pycache__/
 .DS_Store
 /node_modules/

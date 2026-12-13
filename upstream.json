@@ -1,4 +1,8 @@
 {
   "repository": "TyControls/TyControls",
-  "ref": "8142ad7bf7d2a0144d8130adbd20ee4c9ed0e6c6"
+  "ref": "8142ad7bf7d2a0144d8130adbd20ee4c9ed0e6c6",
+  "advanceChart": {
+    "repository": "TyControls/TyAdvanceChart",
+    "ref": "778323bda6674b30eb84b9973c7777268eeb3c88"
+  }
 }

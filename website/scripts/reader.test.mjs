@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { documentChoice, resolveReference, renderMarkdown, loadMarkdown, headingHash } from '../reader/core.mjs';
 
@@ -60,7 +60,7 @@ test('component cards preserve the document and translated section on language c
   for (const lang of ['zh', 'en']) {
     select.value = lang;
     select.dispatchEvent(new window.Event('change'));
-    const cards = window.document.querySelectorAll('.component-card');
+    const cards = window.document.querySelectorAll('.component-card:not(.addon)');
     assert.equal(cards.length, controls.length);
     for (const [index, card] of cards.entries()) {
       const row = controls[index];
@@ -115,7 +115,17 @@ test('cancelled requests do not fetch a stale fallback document', async () => {
 });
 test('every packaged Markdown document renders with valid same-site targets', async () => {
   const sections = new Map();
-  for (const row of controls) {
+  const links = [...controls];
+  const build = new URL('../../build/', import.meta.url);
+  for (const file of (await readdir(build)).filter(name => name.endsWith('.html'))) {
+    const dom = new JSDOM(await readFile(new URL(file, build), 'utf8'));
+    for (const a of dom.window.document.querySelectorAll('a[href^="guide.html?"][href*="#doc-"]')) {
+      const url = a.getAttribute('href');
+      links.push({ name: file, url, urlEn: url });
+    }
+    dom.window.close();
+  }
+  for (const row of links) {
     for (const [lang, link] of [['zh', row.url], ['en', row.urlEn]]) {
       const target = new URL(link, 'https://example.com/');
       const choice = documentChoice(manifest, target.searchParams.get('doc'), lang);

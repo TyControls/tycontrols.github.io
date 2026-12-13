@@ -30,8 +30,12 @@ jobs:
           data = json.load(open('upstream.json'))
           assert data['repository'] == 'TyControls/TyControls'
           assert re.fullmatch(r'[0-9a-f]{40}', data['ref'])
+          chart = data['advanceChart']
+          assert chart['repository'] == 'TyControls/TyAdvanceChart'
+          assert re.fullmatch(r'[0-9a-f]{40}', chart['ref'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('ref=' + data['ref'] + '\n')
+              out.write('chart_ref=' + chart['ref'] + '\n')
           PY
       - name: Read TyControls assets and component descriptions
         uses: actions/checkout@v6
@@ -40,6 +44,17 @@ jobs:
           ref: ${{ steps.upstream.outputs.ref }}
           path: upstream
           persist-credentials: false
+      - name: Read TyAdvanceChart documentation and gallery
+        uses: actions/checkout@v6
+        with:
+          repository: TyControls/TyAdvanceChart
+          ref: ${{ steps.upstream.outputs.chart_ref }}
+          path: advancechart
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+            delphi
+            examples/assets/gallery
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v5

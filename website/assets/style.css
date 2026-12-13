@@ -10,3 +10,28 @@
 
 @media(max-width:560px){.language-select{width:110px;font-size:13px}.nav-wrap{gap:12px}.nav-actions{gap:7px}}
 @media(max-width:360px){.nav-wrap{padding:0 16px;gap:8px}.brand{font-size:19px}.brand-icon{width:31px;height:31px}.language-select{width:98px;font-size:12px;padding-left:7px}.menu-toggle{width:30px}.nav-actions{gap:5px}}
+
+/* TyAdvanceChart entry points */
+.chart-intro{display:grid;grid-template-columns:1fr 1.15fr;gap:6%;align-items:center;padding:56px 0 72px;border-top:1px solid var(--line)}
+.chart-intro h2{margin:0}
+.chart-intro p{color:var(--muted);margin:14px 0;font-size:15px}
+.chart-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.chart-strip img{width:100%;height:auto;border-radius:4px}
+.chart-doc-heading{display:flex;gap:10px 22px;align-items:baseline;flex-wrap:wrap;margin-bottom:22px}
+.chart-doc-heading h2{margin:0}
+.category-button span:last-child{white-space:nowrap}
+.component-card.addon{border-color:#b8cdf1;background:var(--accent-soft)}
+.component-card.addon:hover{border-color:var(--accent)}
+@media(min-width:1101px) and (max-width:1160px){
+  .nav-wrap{gap:25px}
+  .desktop-nav{gap:24px}
+}
+@media(max-width:1040px){
+  .desktop-nav{display:none}
+  .nav-actions{margin-left:auto}
+  .menu-toggle{display:block}
+}
+@media(max-width:800px){
+  .chart-intro{grid-template-columns:1fr;gap:25px;padding:36px 0 48px}
+  .chart-strip{max-width:570px;gap:8px}
+}

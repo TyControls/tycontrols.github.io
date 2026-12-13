@@ -2,10 +2,21 @@ import { marked } from 'marked';
 import createDOMPurify from 'dompurify';
 import GithubSlugger from 'github-slugger';
 
-export const canonicalPath = path => path.replace(/\.en\.md$/, '.md');
+const chartRoot = 'advancechart/';
+const delphiGuide = 'advancechart/delphi/README.md';
+export const canonicalPath = path => path === 'advancechart/delphi/README.zh-CN.md'
+  ? delphiGuide : path.replace(/\.en\.md$/, '.md');
 const encodedPath = path => path.split('/').map(encodeURIComponent).join('/');
-export const rawURL = (manifest, path, ref = 'main') => `https://raw.githubusercontent.com/${manifest.repository}/${ref}/${encodedPath(path)}`;
-export const sourceURL = (manifest, path, ref = 'main') => `https://github.com/${manifest.repository}/blob/${ref}/${encodedPath(path)}`;
+export function originFor(manifest, path) {
+  return path.startsWith(chartRoot) ? manifest.advanceChart : manifest;
+}
+function repositoryPath(path) {
+  return encodedPath(path.startsWith(chartRoot) ? path.slice(chartRoot.length) : path);
+}
+export const rawURL = (manifest, path, ref = 'main') =>
+  'https://raw.githubusercontent.com/' + originFor(manifest, path).repository + '/' + ref + '/' + repositoryPath(path);
+export const sourceURL = (manifest, path, ref = 'main') =>
+  'https://github.com/' + originFor(manifest, path).repository + '/blob/' + ref + '/' + repositoryPath(path);
 export function documentChoice(manifest, path, lang) {
   const canonical = canonicalPath(path);
   const entry = Object.hasOwn(manifest.documents, canonical) && manifest.documents[canonical];
@@ -32,30 +43,37 @@ export function resolveReference(href, { manifest, path, lang, ref = 'main', ima
   let url;
   try { url = new URL(href, rawURL(manifest, path, ref)); } catch { return null; }
   if (!['https:', 'http:', ...(image ? [] : ['mailto:'])].includes(url.protocol)) return null;
-  let relative = null;
-  const rawPrefix = `/${manifest.repository}/${ref}/`;
-  if (url.origin === 'https://raw.githubusercontent.com' && url.pathname.startsWith(rawPrefix)) {
-    try { relative = decodeURIComponent(url.pathname.slice(rawPrefix.length)); } catch { return null; }
-  } else if (url.origin === 'https://github.com') {
-    for (const revision of ['main', manifest.ref]) {
-      const prefix = `/${manifest.repository}/blob/${revision}/`;
-      if (url.pathname.startsWith(prefix)) {
-        try { relative = decodeURIComponent(url.pathname.slice(prefix.length)); } catch { return null; }
-        break;
-      }
-    }
+  // Map only known repositories back into the local document namespace.
+  if (url.origin === 'https://github.com' && url.pathname.startsWith('/ACTom/TyControls/blob/')) {
+    // The chart API still links to the library's former owner.
+    url.pathname = url.pathname.replace('/ACTom/TyControls/', '/' + manifest.repository + '/');
   }
-  if (relative !== null) {
+  const sources = [[manifest, ''], [manifest.advanceChart, chartRoot]];
+  for (const [source, prefix] of sources) {
+    if (!source) continue;
+    const repo = source.repository;
+    const isRaw = url.origin === 'https://raw.githubusercontent.com';
+    if (!isRaw && url.origin !== 'https://github.com') continue;
+    const root = '/' + repo + (isRaw ? '/' : '/blob/');
+    const revision = ['main', source.ref].find(r => url.pathname.startsWith(root + r + '/'));
+    if (!revision) continue;
+    let relative;
+    try { relative = prefix + decodeURIComponent(url.pathname.slice(root.length + revision.length + 1)); }
+    catch { return null; }
     if (relative.split('/').some(part => part === '..' || part === '.') || relative.includes('\\')) return null;
-    if (image) return snapshot && manifest.files.includes(relative) ? 'doc-content/' + encodedPath(relative) : rawURL(manifest, relative, ref);
-    if (Object.hasOwn(manifest.documents, canonicalPath(relative))) {
-      // Honor explicit links between the two translations of a document.
-      const targetLang = canonicalPath(relative) === canonicalPath(path)
-        ? relative.endsWith('.en.md') ? 'en' : 'zh'
-        : relative.endsWith('.en.md') ? 'en' : lang;
-      return guideURL(relative, targetLang, headingHash(url.hash));
+    const sourceRef = source === originFor(manifest, path) ? ref : revision;
+    if (image) return snapshot && manifest.files.includes(relative)
+      ? 'doc-content/' + encodedPath(relative) : rawURL(manifest, relative, sourceRef);
+    const canonical = canonicalPath(relative);
+    if (Object.hasOwn(manifest.documents, canonical)) {
+      // Delphi's English file is README.md and the Chinese one is README.zh-CN.md.
+      const explicit = canonical === canonicalPath(path) || canonical === delphiGuide;
+      let targetLang = relative.endsWith('.en.md') ? 'en' : lang;
+      if (explicit) targetLang = manifest.documents[canonical].en?.path === relative ? 'en' : 'zh';
+      return guideURL(canonical, targetLang, headingHash(url.hash));
     }
-    return sourceURL(manifest, relative, ref) + url.hash;
+    const link = sourceURL(manifest, relative, sourceRef);
+    return (relative.endsWith('/') ? link.replace('/blob/', '/tree/') : link) + url.hash;
   }
   return url.href;
 }
@@ -129,6 +147,6 @@ export async function loadMarkdown(manifest, path, { fetcher = fetch, signal, ti
   } catch (error) {
     if (signal?.aborted) throw error;
     const text = await fetchText('doc-content/' + encodedPath(path), fetcher, signal, timeoutMs);
-    return { text, snapshot: true, ref: manifest.ref };
+    return { text, snapshot: true, ref: originFor(manifest, path).ref };
   }
 }

@@ -1,4 +1,4 @@
-import { canonicalPath, documentChoice, guideURL, headingHash, loadMarkdown, renderMarkdown, sourceURL } from './core.mjs';
+import { canonicalPath, documentChoice, guideURL, headingHash, loadMarkdown, originFor, renderMarkdown, sourceURL } from './core.mjs';
 
 const $ = selector => document.querySelector(selector);
 const article = $('#doc-article');
@@ -8,8 +8,9 @@ const t = (zh, en) => language() === 'en' ? en : zh;
 const requestedPath = () => new URL(location.href).searchParams.get('doc') || 'docs/getting-started.md';
 const navGroups = [
   { names: ['入门与指南', 'Getting started'], match: path => path.startsWith('docs/') && !path.startsWith('docs/controls/') },
+  { names: ['TyAdvanceChart', 'TyAdvanceChart'], match: path => path.startsWith('advancechart/') },
   { names: ['控件 API', 'Component APIs'], match: path => path.startsWith('docs/controls/') },
-  { names: ['项目资料', 'Project'], match: path => !path.startsWith('docs/') },
+  { names: ['项目资料', 'Project'], match: path => !path.startsWith('docs/') && !path.startsWith('advancechart/') },
 ];
 async function getManifest() {
   if (!manifestPromise) manifestPromise = fetch('assets/docs.json').then(response => {
@@ -51,7 +52,7 @@ function scrollToHash() {
   const target = document.getElementById(id);
   if (target && article.contains(target)) target.scrollIntoView({ block: 'start' });
 }
-function enhanceArticle(snapshot) {
+function enhanceArticle(snapshot, path) {
   article.querySelectorAll('table').forEach(table => {
     const wrapper = document.createElement('div'); wrapper.className = 'markdown-table'; wrapper.tabIndex = 0;
     wrapper.setAttribute('role', 'region'); wrapper.setAttribute('aria-label', t('表格，可横向滚动', 'Table, scroll horizontally'));
@@ -72,11 +73,12 @@ function enhanceArticle(snapshot) {
     pre.replaceWith(wrapper); wrapper.append(button, pre);
   });
   if (!snapshot) article.querySelectorAll('img').forEach(img => {
-    const prefix = `https://raw.githubusercontent.com/${manifest.repository}/main/`;
+    const origin = originFor(manifest, path);
+    const prefix = `https://raw.githubusercontent.com/${origin.repository}/main/`;
     if (!img.src.startsWith(prefix)) return;
-    let path;
-    try { path = decodeURIComponent(img.src.slice(prefix.length)); } catch { return; }
-    if (manifest.files.includes(path)) img.addEventListener('error', () => { img.src = 'doc-content/' + path.split('/').map(encodeURIComponent).join('/'); }, { once: true });
+    let local;
+    try { local = (origin === manifest ? '' : 'advancechart/') + decodeURIComponent(img.src.slice(prefix.length)); } catch { return; }
+    if (manifest.files.includes(local)) img.addEventListener('error', () => { img.src = 'doc-content/' + local.split('/').map(encodeURIComponent).join('/'); }, { once: true });
   });
 }
 async function loadDocument({ force = false } = {}) {
@@ -111,7 +113,7 @@ async function loadDocument({ force = false } = {}) {
     $('#doc-status').textContent = notices.join(' ') || t('从项目仓库载入 · Markdown 文档', 'Loaded from the project repository · Markdown');
     $('#doc-status').classList.toggle('is-warning', notices.length > 0);
     $('#doc-source').href = sourceURL(manifest, choice.path, result.ref);
-    renderTOC(rendered.toc); enhanceArticle(result.snapshot);
+    renderTOC(rendered.toc); enhanceArticle(result.snapshot, choice.path);
     article.hidden = false; article.setAttribute('aria-busy', 'false'); currentKey = key;
     scrollToHash();
   } catch {

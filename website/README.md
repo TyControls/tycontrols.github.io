@@ -20,12 +20,14 @@
 
 本网站采用独立仓库，与 TyControls/TyControls 控件库分开维护。安装、构建和发布流程见根目录 README.md。
 
-构建脚本从 upstream/ 读取控件库资料，从本仓库 website/ 读取页面模板，输出到 build/。
-也可以通过 TYCONTROLS_SOURCE_DIR 指定已有 TyControls 源码目录。GitHub Actions 使用 upstream.json 固定的提交进行只读检出，不向控件库仓库写入任何文件。
+构建脚本从 upstream/ 读取控件库资料，从 advancechart/ 读取图表资料，从本仓库 website/ 读取页面模板，输出到 build/。
+也可以用 TYCONTROLS_SOURCE_DIR 和 TYADVANCECHART_SOURCE_DIR 分别指定已有的两个源码目录。GitHub Actions 使用 upstream.json 固定的提交进行只读检出，不向控件库仓库写入任何文件。
 
 ## 维护
 
-- 页面源文件：website/index.html、components.html、docs.html、guide.html、404.html。
+- 页面源文件：website/index.html、components.html、advancechart.html、docs.html、guide.html、404.html。
+- TyAdvanceChart 专题的样式和交互在 `website/assets/advancechart.css` 和 `website/assets/advancechart.js`。示例来自图表仓库的 `docs/gallery/`，构建时检查对应 JSON 文件。更新时核对 `VERSION` 与发布标签。
+- 控件目录按内置 TTyChart 的分类添加单独安装的 TTyAdvanceChart。主库的控件数仍来自主库 README。
 - 共用导航和页脚：website/header.html、footer.html。
 - 样式与交互：website/assets/style.css、app.js。
 - 控件目录直接读取上游 README.md 和 README.en.md 表格中的分类、名称、说明和文档链接。共用文档的控件保留各自的章节锚点。
@@ -48,7 +50,7 @@
 
 - `website/reader/` 通过 Marked 解析 Markdown、DOMPurify 清理 HTML、github-slugger 生成 GitHub 风格锚点。依赖锁定于 package-lock.json，随本站打包，无第三方运行时 CDN。
 - 打开 `guide.html?doc=docs/getting-started.md&lang=en` 阅读文档。doc 必须位于构建生成的文档清单中，不能传入任意远程地址。
-- 优先读取 TyControls/TyControls 的 main 分支原文；连接失败或超时后使用 `doc-content/` 内固定上游提交的副本并提示。查看源文件始终指向当前显示版本。
+- 带 `advancechart/` 前缀的文档读取 TyControls/TyAdvanceChart，其余文档读取 TyControls/TyControls。优先读取各自 main 分支原文，连接失败或超时后使用 `doc-content/` 内固定上游提交的副本并提示。查看源文件始终指向当前显示版本。
 - 相对 Markdown 链接转为站内阅读链接；相对图片按原文件目录解析，并在连接失败时使用本站图片副本。源码文件链接仍打开 GitHub。
 - 目录、中文锚点、代码复制、移动端折叠导航、加载失败重试、前进后退和翻译缺失提示均由阅读器处理。
 - 上游现有文档的修改不需要重新发布网站即可读取。新增文件、语言版本及发布副本清单需要更新 upstream.json 并重新构建。

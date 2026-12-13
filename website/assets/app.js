@@ -78,11 +78,14 @@
     $('.menu-toggle').setAttribute('aria-label',t('切换导航菜单','Toggle navigation menu'));
     $('.dialog-close')?.setAttribute('aria-label',t('关闭预览','Close preview'));
     $('.image-dialog')?.setAttribute('aria-label',t('截图预览','Screenshot preview'));
-    $$('[data-image]').forEach(el => el.setAttribute('aria-label',t('放大截图','Enlarge screenshot')));
+    $$('[data-image]').forEach(el => el.setAttribute('aria-label', page === 'advancechart'
+      ? t('放大截图 · ' + el.dataset.caption, 'Enlarge screenshot · ' + el.dataset.captionEn)
+      : t('放大截图','Enlarge screenshot')));
     if($('#theme-image'))$('#theme-image').alt='TyControls '+$('#theme-caption').textContent+t(' 主题截图',' theme screenshot');
-    const titles = {home:t('TyControls — 为 Lazarus 打造现代桌面界面','TyControls — Modern desktop interfaces for Lazarus'),components:t('控件目录 · TyControls','Component library · TyControls'),docs:t('文档中心 · TyControls','Documentation · TyControls'),'404':t('找不到页面 · TyControls','Page not found · TyControls')};
+    const titles = {advancechart:'TyAdvanceChart · TyControls',home:t('TyControls — 为 Lazarus 打造现代桌面界面','TyControls — Modern desktop interfaces for Lazarus'),components:t('控件目录 · TyControls','Component library · TyControls'),docs:t('文档中心 · TyControls','Documentation · TyControls'),'404':t('找不到页面 · TyControls','Page not found · TyControls')};
     document.title = titles[document.body.dataset.page] || 'TyControls';
     const descriptions = {
+      advancechart:t('TyAdvanceChart 是 TyControls 的原生图表控件。查看 Lazarus LCL、Delphi VCL 和 FMX 示例、安装指南与 API。','TyAdvanceChart is a native TyControls chart component. Explore Lazarus LCL, Delphi VCL and FMX examples, setup guides and API documentation.'),
       home:t('TyControls：面向 Lazarus / Free Pascal 的开源自绘控件库。统一主题、跨平台界面、丰富控件与完整示例。','TyControls is an open-source, custom-drawn component library for Lazarus and Free Pascal. Explore cross-platform interfaces, themes, components, and complete examples.'),
       components:t('搜索 TyControls 控件，按分类浏览功能说明，打开 API 文档。','Search TyControls components, browse their features by category, and open the API reference.'),
       docs:t('TyControls 安装指南、API 文档、主题参考、示例和平台兼容性。','TyControls installation guides, component APIs, theme reference, examples, and platform support.'),
@@ -116,7 +119,7 @@
   mobile?.addEventListener('click',e=>{if(e.target.closest('a')){mobile.hidden=true;menu.setAttribute('aria-expanded','false')}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape' && mobile){mobile.hidden=true;menu.setAttribute('aria-expanded','false')}});
   const page = document.body.dataset.page;
-  if(page === 'components' || page === 'docs' || page === 'guide') {
+  if(['components','docs','guide','advancechart'].includes(page)) {
     $$('nav a').filter(a => a.getAttribute('href') === (page === 'guide' ? 'docs' : page)+'.html').forEach(a=>a.setAttribute('aria-current','page'));
   }
   $('#year').textContent = new Date().getFullYear();
@@ -165,11 +168,12 @@
     return button;
   }
   function renderCategories() {
-    const el=$('#category-list');el.replaceChildren(makeCategory('',t('全部控件','All components'),allControls.length));
+    const count = rows => rows.some(r => r.addon) ? (rows.length - 1) + ' + 1' : rows.length;
+    const el=$('#category-list');el.replaceChildren(makeCategory('',t('全部控件','All components'),count(allControls)));
     const categories=[...new Set(allControls.map(r=>r.category))];
     categories.forEach(category=>{
       const rows=allControls.filter(r=>r.category===category);
-      el.append(makeCategory(category,lang==='en'?rows[0].categoryEn:category,rows.length));
+      el.append(makeCategory(category,lang==='en'?rows[0].categoryEn:category,count(rows)));
     });
   }
   function syncSearchURL() {
@@ -185,7 +189,10 @@
     const query=$('#control-search').value.trim().toLowerCase();
     const filtered=allControls.filter(r=>(!currentCategory||r.category===currentCategory)&&(!query||[r.name,r.description,r.descriptionEn,r.category,r.categoryEn].join(' ').toLowerCase().includes(query)));
     $('.clear-search').hidden=!query;
-    $('#result-count').textContent=t('找到 '+filtered.length+' 个控件','Showing '+filtered.length+(filtered.length===1?' component':' components'));
+    const addon = filtered.some(row => row.addon);
+    const count = filtered.length - Number(addon);
+    const total = t('找到 '+count+' 个控件','Showing '+count+(count===1?' component':' components'));
+    $('#result-count').textContent = !addon ? total : count ? total + ' + TyAdvanceChart' : t('1 个独立安装的控件','1 separate component');
     const grid=$('#component-grid');grid.replaceChildren();
     if(!filtered.length){
       const div=document.createElement('div');div.className='empty-state';
@@ -198,10 +205,17 @@
     filtered.forEach(row=>{
       const target = new URL(lang === 'en' ? row.urlEn || row.url : row.url, document.baseURI);
       const a=document.createElement('a');a.className='component-card';
-      a.href = docLink(target.searchParams.get('doc'), target.hash);
+      if (row.addon) {
+        a.classList.add('addon');
+        if (languageMode !== 'auto') target.searchParams.set('lang', lang);
+        a.href = target.href;
+      } else {
+        a.href = docLink(target.searchParams.get('doc'), target.hash);
+      }
       const tag=document.createElement('span');tag.className='category-tag';tag.textContent=lang==='en'?row.categoryEn:row.category;
       const heading=document.createElement('h2');heading.textContent=row.name;
       const p=document.createElement('p');p.textContent=lang==='en'?row.descriptionEn:row.description;
+      if (row.addon) tag.textContent += t(' · 单独安装', ' · Separate package');
       a.append(tag,heading,p);fragment.append(a);
     });
     grid.append(fragment);
@@ -210,7 +224,18 @@
     if(!$('#control-search'))return;
     try {
       const response=await fetch('assets/controls.json');if(!response.ok)throw new Error('Cannot load catalog');
-      allControls=await response.json();
+      // The core JSON stays a one-to-one copy of the library README.
+      const controls = await response.json();
+      const chart = controls.find(row => row.name === 'TTyChart');
+      allControls = [...controls];
+      if (chart && !controls.some(row => row.name === 'TTyAdvanceChart')) {
+        allControls.splice(controls.indexOf(chart) + 1, 0, {
+          name: 'TTyAdvanceChart', addon: true, url: 'advancechart.html',
+          category: chart.category, categoryEn: chart.categoryEn,
+          description: '用 ECharts 风格的 JSON 绘制交互式图表，支持 Lazarus LCL、Delphi VCL 和 FMX。',
+          descriptionEn: 'Interactive charts with ECharts-style JSON for Lazarus LCL, Delphi VCL and FMX.'
+        });
+      }
       catalogState='ready';
       const params=new URLSearchParams(location.search);
       $('#control-search').value=params.get('q')||'';
